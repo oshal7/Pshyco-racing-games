@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="description" content="FocusBench — cognitive self-testing games for focus calibration, flow-state reset, and real-time peer-to-peer competition. 100% static, serverless." />
+  <title>FocusBench — Cognitive Self-Testing</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2310b981'/%3E%3Ccircle cx='50' cy='50' r='26' fill='none' stroke='white' stroke-width='8'/%3E%3Ccircle cx='50' cy='50' r='7' fill='white'/%3E%3C/svg%3E" />
+
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/base.css" />
+  <link rel="stylesheet" href="./css/components.css" />
+  <link rel="stylesheet" href="./css/games.css" />
+  <link rel="stylesheet" href="./css/multiplayer.css" />
+
+  <!-- PeerJS for serverless WebRTC P2P multiplayer. Vendored locally so the app
+       stays self-contained; only the public signaling broker is contacted at
+       runtime to bootstrap peer connections. -->
+  <script src="./vendor/peerjs.min.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="app-header" id="appHeader">
+    <a class="brand" href="#/" aria-label="FocusBench home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="26" height="26">
+          <rect width="32" height="32" rx="8" fill="var(--primary)"></rect>
+          <circle cx="16" cy="16" r="8.5" fill="none" stroke="#fff" stroke-width="2.6"></circle>
+          <circle cx="16" cy="16" r="2.4" fill="#fff"></circle>
+        </svg>
+      </span>
+      <span class="brand-text">Focus<strong>Bench</strong></span>
+    </a>
+
+    <nav class="app-nav" aria-label="Primary">
+      <a href="#/" data-nav="home">Play</a>
+      <a href="#/stats" data-nav="stats">Stats</a>
+      <a href="#/rooms" data-nav="rooms">Rooms</a>
+    </nav>
+
+    <div class="header-actions">
+      <button class="icon-btn" id="soundToggle" title="Toggle sound" aria-label="Toggle sound">
+        <span class="sound-on" aria-hidden="true">🔊</span>
+        <span class="sound-off" aria-hidden="true">🔇</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main" class="app-main" tabindex="-1"></main>
+
+  <div id="toastHost" class="toast-host" aria-live="polite" aria-atomic="false"></div>
+  <div id="modalHost"></div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

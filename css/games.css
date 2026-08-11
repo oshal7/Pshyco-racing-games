@@ -1,0 +1,295 @@
+/* ==========================================================================
+   FocusBench — Game surfaces, HUD, and animations
+   ========================================================================== */
+
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--header-h));
+  background: var(--bg);
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+/* ---------- HUD bar ---------- */
+.hud {
+  display: flex;
+  gap: clamp(12px, 4vw, 40px);
+  align-items: center;
+  justify-content: center;
+  padding: 12px 20px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(8px);
+  z-index: 5;
+}
+.hud-cell { text-align: center; min-width: 60px; }
+.hud-k {
+  font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--text-subtle);
+}
+.hud-v {
+  font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+  font-size: var(--fs-xl); font-weight: 800; color: var(--text); margin-top: 2px;
+}
+.hud-v .dead { color: var(--border-strong); }
+
+/* ---------- Countdown ---------- */
+.countdown-overlay {
+  position: absolute; inset: 0; z-index: 20;
+  display: grid; place-items: center;
+  background: rgba(247, 249, 252, 0.72);
+  backdrop-filter: blur(4px);
+}
+.countdown-num {
+  font-family: var(--font-mono); font-weight: 800;
+  font-size: clamp(80px, 20vw, 180px);
+  color: var(--primary-600);
+  letter-spacing: -0.04em;
+}
+.countdown-num.pop { animation: cdPop 0.7s var(--ease-out); }
+.countdown-num.go { color: var(--primary); animation: cdGo 0.45s var(--ease-spring); }
+@keyframes cdPop {
+  0% { transform: scale(1.6); opacity: 0; }
+  30% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.9); opacity: 0.4; }
+}
+@keyframes cdGo { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* ---------- Float text (DOM, used by MP popups) ---------- */
+.float-text {
+  position: absolute; z-index: 8; pointer-events: none;
+  font-weight: 800; font-size: var(--fs-md);
+  transform: translate(-50%, -50%);
+  animation: floatUp 0.75s var(--ease-out) forwards;
+}
+.float-good { color: var(--primary-600); }
+.float-bad { color: var(--danger); }
+@keyframes floatUp {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
+  25% { opacity: 1; transform: translate(-50%, -80%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -160%) scale(1); }
+}
+
+/* ---------- Aim ---------- */
+.stage--aim .aim-canvas {
+  flex: 1;
+  width: 100%;
+  display: block;
+  cursor: crosshair;
+  background:
+    radial-gradient(60% 60% at 50% 40%, #ffffff 0%, var(--bg) 70%);
+}
+
+/* ---------- Chimp ---------- */
+.stage--chimp { align-items: center; }
+.chimp-board {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 8), 1fr);
+  gap: clamp(6px, 1.4vw, 12px);
+  padding: clamp(16px, 4vw, 40px);
+  width: min(880px, 96vw);
+  margin: auto;
+}
+.chimp-tile {
+  aspect-ratio: 1;
+  border: none; background: transparent; padding: 0; cursor: pointer;
+  perspective: 600px;
+}
+.chimp-tile.is-empty { visibility: hidden; }
+.tile-inner {
+  position: relative; display: block; width: 100%; height: 100%;
+  transition: transform 0.42s var(--ease-spring);
+  transform-style: preserve-3d;
+}
+.tile-face {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  border-radius: var(--r-sm);
+  font-family: var(--font-mono); font-weight: 800;
+  font-size: clamp(16px, 3.4vw, 30px);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.tile-front {
+  background: var(--surface); color: var(--text);
+  border: 1.5px solid var(--border-strong);
+  box-shadow: var(--sh-xs);
+}
+.tile-back {
+  background: linear-gradient(180deg, #f8fafc, #eef2f8);
+  border: 1.5px solid var(--border-strong);
+  transform: rotateY(180deg);
+}
+.chimp-tile.is-num:hover .tile-front { border-color: var(--primary); }
+/* Blank the numbers after first click by flipping to the empty back face */
+.chimp-tile.blanked .tile-inner { transform: rotateY(180deg); }
+/* Correct: flip back to reveal + emerald glow */
+.chimp-tile.correct .tile-inner { transform: rotateY(360deg); }
+.chimp-tile.correct .tile-front {
+  background: var(--primary); color: #fff; border-color: transparent;
+  box-shadow: 0 0 0 3px var(--primary-100), 0 6px 16px rgba(16,185,129,.4);
+}
+.chimp-tile.wrong .tile-inner { animation: shake 0.4s var(--ease); }
+.chimp-tile.wrong .tile-back, .chimp-tile.wrong .tile-front {
+  background: var(--danger-50); border-color: var(--danger);
+}
+@keyframes shake {
+  0%,100% { transform: translateX(0) rotateY(180deg); }
+  20% { transform: translateX(-8px) rotateY(180deg); }
+  40% { transform: translateX(8px) rotateY(180deg); }
+  60% { transform: translateX(-6px) rotateY(180deg); }
+  80% { transform: translateX(4px) rotateY(180deg); }
+}
+.chimp-banner {
+  height: 0; overflow: hidden; text-align: center;
+  font-weight: 800; font-size: var(--fs-lg);
+  opacity: 0; transition: opacity var(--dur-2);
+}
+.chimp-banner.show { height: auto; opacity: 1; padding: 8px 0; }
+.chimp-banner.good { color: var(--primary-600); }
+.chimp-banner.bad { color: var(--danger); }
+
+/* ---------- Reaction ---------- */
+.stage--reaction { }
+.react-surface {
+  flex: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; cursor: pointer; text-align: center; padding: 24px;
+  color: #fff;
+  transition: background 60ms linear;
+  background: var(--surface);
+}
+.react-surface.is-idle {
+  background: linear-gradient(180deg, var(--surface), var(--surface-2));
+  color: var(--text);
+}
+.react-surface.is-wait {
+  background: linear-gradient(180deg, var(--react-wait), var(--react-wait-2));
+  color: #fff;
+}
+.react-surface.is-go {
+  background: linear-gradient(180deg, var(--react-go), var(--react-go-2));
+  color: #fff;
+}
+.react-surface.is-false {
+  background: linear-gradient(180deg, var(--danger), var(--danger-600));
+  color: #fff;
+}
+.react-surface.is-done {
+  background: linear-gradient(180deg, #ffffff, var(--surface-2));
+  color: var(--text);
+}
+.react-icon { font-size: clamp(40px, 9vw, 72px); }
+.react-surface.is-go .react-icon { animation: goPop 0.3s var(--ease-spring); }
+@keyframes goPop { from { transform: scale(0.5); } to { transform: scale(1); } }
+.react-title { font-size: clamp(28px, 6vw, 54px); font-weight: 800; letter-spacing: -0.03em; }
+.react-msg { font-size: var(--fs-md); opacity: 0.92; max-width: 42ch; }
+.react-metric { font-size: clamp(24px, 5vw, 40px); font-weight: 800; }
+.react-surface.pulse { animation: redPulse 0.5s var(--ease); }
+@keyframes redPulse {
+  0% { box-shadow: inset 0 0 0 0 rgba(239,68,68,.9); }
+  30% { box-shadow: inset 0 0 0 40px rgba(239,68,68,.35); }
+  100% { box-shadow: inset 0 0 0 0 rgba(239,68,68,0); }
+}
+.react-trials {
+  display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;
+  padding: 18px; background: var(--surface); border-top: 1px solid var(--border);
+}
+.trial-pip {
+  min-width: 54px; height: 40px; border-radius: var(--r-sm);
+  display: grid; place-items: center;
+  border: 1px dashed var(--border-strong); color: var(--text-subtle);
+  font-size: var(--fs-sm);
+}
+.trial-pip.filled {
+  border-style: solid; border-color: var(--primary);
+  background: var(--primary-50); color: var(--primary-700); font-weight: 700;
+  animation: pipIn 0.3s var(--ease-spring);
+}
+@keyframes pipIn { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* ---------- Game intro & results (game-view) ---------- */
+.game-shell { min-height: calc(100dvh - var(--header-h)); display: flex; flex-direction: column; }
+.game-intro, .game-results {
+  flex: 1; display: grid; place-items: center; padding: clamp(20px, 5vw, 48px);
+}
+.intro-card, .results-card {
+  width: min(560px, 100%);
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-xl); box-shadow: var(--sh);
+  padding: clamp(24px, 5vw, 44px); text-align: center;
+  animation: modalIn var(--dur-3) var(--ease-spring);
+}
+.intro-emoji { font-size: 56px; }
+.intro-card h1 { font-size: var(--fs-2xl); margin-top: 8px; }
+.intro-card .intro-blurb { color: var(--text-muted); margin-top: 10px; }
+.intro-how {
+  text-align: left; background: var(--surface-2); border-radius: var(--r);
+  padding: 16px 18px; margin: 22px 0; font-size: var(--fs-sm); color: var(--text-2);
+}
+.intro-how li { margin: 4px 0; }
+
+.results-card .result-hero { margin: 6px 0 4px; }
+.result-metric { font-size: clamp(48px, 12vw, 82px); font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+.result-metric small { font-size: 0.3em; color: var(--text-muted); font-weight: 700; }
+.result-label { color: var(--text-muted); font-weight: 600; }
+.result-badges { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 16px 0; }
+.result-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(110px,1fr));
+  gap: 12px; margin: 20px 0;
+}
+.result-cell { background: var(--surface-2); border-radius: var(--r-sm); padding: 12px; }
+.result-cell .rk { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .06em; color: var(--text-subtle); font-weight: 700; }
+.result-cell .rv { font-size: var(--fs-lg); font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.new-best-banner {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: linear-gradient(90deg, var(--primary), var(--primary-600));
+  color: #fff; font-weight: 800; padding: 8px 18px; border-radius: var(--r-full);
+  box-shadow: var(--sh-brand);
+  animation: shimmer 2.2s linear infinite;
+  background-size: 200% 100%;
+}
+@keyframes shimmer { to { background-position: 200% 0; } }
+
+.tag-picker { margin: 18px 0; text-align: left; }
+.tag-picker .tp-label { font-size: var(--fs-sm); font-weight: 700; color: var(--text-2); margin-bottom: 8px; }
+.tag-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.results-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+.ghost-toggle {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 14px;
+  font-size: var(--fs-sm); color: var(--text-muted); cursor: pointer;
+}
+
+/* Victory shimmer banner (reaction win / MP) */
+.victory-banner {
+  background: linear-gradient(90deg, #10b981, #34d399, #10b981);
+  background-size: 200% 100%; animation: shimmer 2s linear infinite;
+  color: #fff; padding: 14px 24px; border-radius: var(--r-lg); font-weight: 800;
+  text-align: center;
+}
+
+/* ---------- Warm-up stack ---------- */
+.warmup-stage { display: flex; flex-direction: column; min-height: calc(100dvh - var(--header-h)); }
+.stage-host { flex: 1; display: flex; flex-direction: column; }
+.warmup-progress {
+  display: flex; gap: 10px; justify-content: center; padding: 12px;
+  background: var(--surface); border-bottom: 1px solid var(--border); z-index: 6;
+}
+.wp-dot {
+  width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 18px;
+  background: var(--surface-2); border: 2px solid var(--border);
+  filter: grayscale(1) opacity(0.5); transition: all var(--dur-2);
+}
+.wp-dot.active { border-color: var(--primary); filter: none; transform: scale(1.08); box-shadow: var(--sh-brand); }
+.wp-dot.done { filter: none; border-color: var(--primary); background: var(--primary-50); }
+
+@media (max-width: 560px) {
+  .hud { gap: 16px; }
+  .hud-v { font-size: var(--fs-lg); }
+}
