@@ -13,11 +13,18 @@ step.
 
 ## Games
 
+Eight cognitive tests, inspired by the Human Benchmark suite:
+
 | Game | Tests | Mechanic |
 | --- | --- | --- |
 | **🎯 Precision Aim & Target Drift** | precision · speed | Pop drifting, shrinking targets on a canvas. Particle bursts, combos, floating score popups. |
 | **🧠 Dynamic Chimp & Spatial Memory** | working memory · spatial | Numbers 1…N flash then blank — recall the ascending order. 3D tile flips, emerald glow, pentatonic tones. Grid grows each level. |
 | **⚡ Micro-Reaction & Delta Precision** | reflex | Slate blue flips to emerald green — click the instant it does. False-start detection, delta-vs-PB tracking. |
+| **🟪 Sequence Memory** | pattern memory | A growing sequence of tiles flashes — repeat it in order. |
+| **🖼️ Visual Memory** | spatial memory | Squares flash on a growing grid; remember and pick them back. |
+| **🔢 Number Memory** | digit span | A number flashes then vanishes — type it back, one more digit each level. |
+| **📖 Verbal Memory** | recognition memory | Words stream by; mark each SEEN or NEW. Three lives. |
+| **⌨️ Typing Test** | speed · accuracy | Type the passage; live WPM and accuracy. |
 
 ## Focus & self-competition features
 
@@ -34,9 +41,12 @@ Serverless rooms over **WebRTC DataChannels (PeerJS)**. The host creates a
 **authoritative state engine** for timing and synchronized starts. Seeded
 matches guarantee every player faces identical grids/targets.
 
-- **🎯 Speed Sprint** — simultaneous aim; live edge leaderboard; highest score wins.
-- **🧠 Survival Knockout** — expanding memory grids each round; miss and you're eliminated into animated **Spectator Mode**; last mind standing wins.
-- **⚡ Sudden Death** — one shared flip instant; fastest valid click wins; click early and you're out.
+A room match is a **game × format**. The host picks any game and a compatible
+format:
+
+- **🏁 Speed Race** — everyone plays the same seeded run at once; highest score wins. (all games)
+- **💀 Survival Knockout** — seeded rounds get harder; miss and you're eliminated into **Spectator Mode**; last one standing wins. (memory/level games)
+- **⚡ Sudden Death** — one shared flip instant; fastest valid click wins; click early and you're out. (reaction)
 
 Shareable invite links (`?room=CODE`), live leaderboard sidebar with rank-change
 audio cues, readiness states, and a podium finish.

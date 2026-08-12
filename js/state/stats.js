@@ -4,27 +4,79 @@
 
 import { getRuns, getPB } from './persistence.js';
 
-/** Per-game metadata: what the comparable metric means and which direction wins. */
+/* Per-game metadata: what the comparable metric means, which direction wins, and
+   how it plays in multiplayer.
+   mp.formats  — which room formats this game supports (see multiplayer/modes.js)
+   mp.rankBy   — the player-state field the leaderboard ranks by ('score'|'level'|'metric')
+   mp.liveKey  — the onProgress field that feeds rankBy during play
+   mp.tagline  — short "sync · type" label for the format/game picker
+   mp.knockout — level-game knockout params (startLevel grows each round) */
 export const GAME_META = {
   aim: {
     id: 'aim', name: 'Precision Aim', short: 'Aim', emoji: '🎯',
-    metric: 'score', better: 'higher', unit: 'pts',
+    metric: 'score', better: 'higher', unit: 'pts', tag: 'Precision · Speed',
     blurb: 'Sequential target popping with drift. Track precision under pressure.',
     glow: '#10b981', soft: '#ecfdf5',
+    mp: { formats: ['race'], rankBy: 'score', liveKey: 'score', tagline: 'Simultaneous · aim', race: { duration: 30000 } },
   },
   chimp: {
     id: 'chimp', name: 'Chimp Memory', short: 'Chimp', emoji: '🧠',
-    metric: 'level', better: 'higher', unit: 'level',
+    metric: 'level', better: 'higher', unit: 'level', tag: 'Memory · Spatial',
     blurb: 'Numbered tiles vanish — recall the sequence. Spatial working memory.',
     glow: '#3b82f6', soft: '#eff6ff',
+    mp: { formats: ['knockout', 'race'], rankBy: 'level', liveKey: 'level', tagline: 'Turn-based · memory', knockout: { startLevel: 4 }, race: { startLevel: 4, lives: 3 } },
   },
   reaction: {
     id: 'reaction', name: 'Micro-Reaction', short: 'Reaction', emoji: '⚡',
-    metric: 'avgMs', better: 'lower', unit: 'ms',
+    metric: 'avgMs', better: 'lower', unit: 'ms', tag: 'Reflex · Delta',
     blurb: 'Slate turns emerald — click the instant it flips. Raw reaction speed.',
     glow: '#f59e0b', soft: '#fffbeb',
+    mp: { formats: ['suddendeath'], rankBy: 'metric', liveKey: 'done', tagline: 'Synchronized · reflex' },
+  },
+  sequence: {
+    id: 'sequence', name: 'Sequence Memory', short: 'Sequence', emoji: '🟪',
+    metric: 'level', better: 'higher', unit: 'level', tag: 'Memory · Pattern',
+    blurb: 'Watch the tiles light up, then repeat the growing pattern in order.',
+    glow: '#8b5cf6', soft: '#f5f3ff',
+    mp: { formats: ['knockout', 'race'], rankBy: 'level', liveKey: 'level', tagline: 'Turn-based · pattern', knockout: { startLevel: 3 }, race: { startLevel: 3, lives: 3 } },
+  },
+  visual: {
+    id: 'visual', name: 'Visual Memory', short: 'Visual', emoji: '🖼️',
+    metric: 'level', better: 'higher', unit: 'level', tag: 'Memory · Spatial',
+    blurb: 'Squares flash on a growing grid. Remember them and pick them back.',
+    glow: '#f97316', soft: '#fff7ed',
+    mp: { formats: ['knockout', 'race'], rankBy: 'level', liveKey: 'level', tagline: 'Turn-based · spatial', knockout: { startLevel: 3 }, race: { startLevel: 3, lives: 3 } },
+  },
+  number: {
+    id: 'number', name: 'Number Memory', short: 'Number', emoji: '🔢',
+    metric: 'level', better: 'higher', unit: 'digits', tag: 'Memory · Digits',
+    blurb: 'A number flashes, then vanishes. Type it back — one more digit each level.',
+    glow: '#ec4899', soft: '#fdf2f8',
+    mp: { formats: ['knockout', 'race'], rankBy: 'level', liveKey: 'level', tagline: 'Turn-based · digits', knockout: { startLevel: 3 }, race: { startLevel: 3, lives: 1 } },
+  },
+  verbal: {
+    id: 'verbal', name: 'Verbal Memory', short: 'Verbal', emoji: '📖',
+    metric: 'score', better: 'higher', unit: 'words', tag: 'Memory · Words',
+    blurb: 'Words appear one by one. Mark each SEEN or NEW — how long can you track?',
+    glow: '#14b8a6', soft: '#f0fdfa',
+    mp: { formats: ['race'], rankBy: 'score', liveKey: 'score', tagline: 'Simultaneous · words', race: { lives: 3, maxWords: 40 } },
+  },
+  typing: {
+    id: 'typing', name: 'Typing Test', short: 'Typing', emoji: '⌨️',
+    metric: 'wpm', better: 'higher', unit: 'WPM', tag: 'Speed · Accuracy',
+    blurb: 'Type the passage as fast and accurately as you can. Measured in WPM.',
+    glow: '#0ea5e9', soft: '#f0f9ff',
+    mp: { formats: ['race'], rankBy: 'score', liveKey: 'wpm', tagline: 'Simultaneous · typing', race: {} },
   },
 };
+
+/** Compact personal-best label using the game's unit + direction. */
+export function formatPB(meta, pb) {
+  if (!pb) return '—';
+  const v = Math.round(pb.metric);
+  const n = meta.better === 'lower' ? String(v) : v.toLocaleString();
+  return n + ' ' + meta.unit;
+}
 
 export function mean(arr) {
   if (!arr.length) return null;

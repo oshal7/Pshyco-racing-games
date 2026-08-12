@@ -8,17 +8,31 @@ import { countdown } from './game-base.js';
 import { createAimGame } from './aim.js';
 import { createChimpGame } from './chimp.js';
 import { createReactionGame } from './reaction.js';
-import { GAME_META, summarize } from '../state/stats.js';
+import { createSequenceGame } from './sequence.js';
+import { createVisualGame } from './visual.js';
+import { createNumberGame } from './number.js';
+import { createVerbalGame } from './verbal.js';
+import { createTypingGame } from './typing.js';
+import { GAME_META, summarize, formatPB } from '../state/stats.js';
 import { saveRun, getPB, getReplay, getTags, addTag } from '../state/persistence.js';
 import { signed, ms as fmtMs } from '../util/format.js';
 import * as A from '../audio/engine.js';
 import { toast } from '../ui/overlay.js';
 
-const FACTORY = { aim: createAimGame, chimp: createChimpGame, reaction: createReactionGame };
+const FACTORY = {
+  aim: createAimGame, chimp: createChimpGame, reaction: createReactionGame,
+  sequence: createSequenceGame, visual: createVisualGame, number: createNumberGame,
+  verbal: createVerbalGame, typing: createTypingGame,
+};
 const HOWTO = {
   aim: ['Click the emerald target as fast as you can.', 'Targets drift and shrink — precision counts.', 'Build a combo; misses reset it and cost points.'],
   chimp: ['Numbers 1…N flash on the grid.', 'Click 1 first — the rest turn blank.', 'Recall the ascending order from memory. Clear a level to grow it.'],
   reaction: ['Wait while the screen holds on slate blue.', 'The instant it flips to green, click.', 'Click early and it counts as a false start.'],
+  sequence: ['Watch the tiles light up in order.', 'Repeat the pattern by clicking the tiles.', 'Each level adds one more step. 3 lives.'],
+  visual: ['Squares flash on the grid — memorize them.', 'Once they hide, click every square from memory.', 'The grid grows each level. 3 lives.'],
+  number: ['A number flashes on screen, then disappears.', 'Type it back exactly from memory.', 'Each level adds one more digit.'],
+  verbal: ['Words appear one at a time.', 'Press NEW if it is the first time you see it, SEEN if not.', 'Three lives — how long can you track them?'],
+  typing: ['Type the passage exactly as shown.', 'The timer starts on your first keystroke.', 'Scored on words-per-minute and accuracy.'],
 };
 
 export function renderGame({ main, params }) {
@@ -159,14 +173,17 @@ export function renderGame({ main, params }) {
 }
 
 function pbLabel(game, pb) {
-  const m = GAME_META[game];
   if (game === 'reaction') return Math.round(pb.metric) + ' ms avg';
-  return pb.metric.toLocaleString() + ' ' + m.unit;
+  return formatPB(GAME_META[game], pb);
 }
 
 function resultLabel(game, r) {
   if (game === 'aim') return r.detail.hits + ' hits · ' + r.detail.accuracy + '% accuracy';
   if (game === 'chimp') return 'Reached level ' + r.detail.maxLevel;
+  if (game === 'sequence' || game === 'visual') return 'Reached level ' + r.detail.maxLevel;
+  if (game === 'number') return 'Recalled ' + r.detail.maxLevel + ' digits';
+  if (game === 'verbal') return r.detail.score + ' words tracked';
+  if (game === 'typing') return r.detail.wpm + ' WPM · ' + r.detail.accuracy + '% accuracy';
   if (r.detail.disqualified) return 'False start — disqualified';
   return 'Average of ' + (r.detail.trials?.length || 0) + ' trials';
 }
@@ -182,6 +199,25 @@ function detailCells(game, r) {
     cell('Top level', r.detail.maxLevel),
     cell('Numbers held', r.detail.maxLevel),
     cell('Lives used', r.detail.livesUsed),
+  ];
+  if (game === 'sequence' || game === 'visual') return [
+    cell('Top level', r.detail.maxLevel),
+    cell('Steps held', r.detail.maxLevel),
+    cell('Lives used', r.detail.livesUsed),
+  ];
+  if (game === 'number') return [
+    cell('Digits', r.detail.maxLevel),
+    cell('Lives used', r.detail.livesUsed),
+  ];
+  if (game === 'verbal') return [
+    cell('Words', r.detail.score),
+    cell('Unique seen', r.detail.wordsSeen),
+    cell('Lives used', r.detail.livesUsed),
+  ];
+  if (game === 'typing') return [
+    cell('WPM', r.detail.wpm),
+    cell('Accuracy', r.detail.accuracy + '%'),
+    cell('Characters', r.detail.chars),
   ];
   return [
     cell('Average', r.detail.avg != null ? r.detail.avg + ' ms' : '—'),

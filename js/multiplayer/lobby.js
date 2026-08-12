@@ -5,17 +5,27 @@
 import { el, mount } from '../util/dom.js';
 import { navigate } from '../router.js';
 import { Room, genRoomCode } from './room.js';
-import { MODES, MODE_LIST } from './modes.js';
+import { FORMATS, matchDescriptor, mpGames } from './modes.js';
+import { GAME_META } from '../state/stats.js';
 import { createAimGame } from '../games/aim.js';
 import { createChimpGame } from '../games/chimp.js';
 import { createReactionGame } from '../games/reaction.js';
+import { createSequenceGame } from '../games/sequence.js';
+import { createVisualGame } from '../games/visual.js';
+import { createNumberGame } from '../games/number.js';
+import { createVerbalGame } from '../games/verbal.js';
+import { createTypingGame } from '../games/typing.js';
 import { countdown } from '../games/game-base.js';
 import { getName, setName } from '../state/persistence.js';
 import { toast } from '../ui/overlay.js';
 import { ordinal } from '../util/format.js';
 import * as A from '../audio/engine.js';
 
-const FACTORY = { aim: createAimGame, chimp: createChimpGame, reaction: createReactionGame };
+const FACTORY = {
+  aim: createAimGame, chimp: createChimpGame, reaction: createReactionGame,
+  sequence: createSequenceGame, visual: createVisualGame, number: createNumberGame,
+  verbal: createVerbalGame, typing: createTypingGame,
+};
 const HOST_KEY = 'fb.host';
 
 /* ============================ Rooms entry ============================ */
@@ -40,7 +50,7 @@ export function renderRoomsEntry({ main }) {
       el('div.card.card--pad', {}, [
         el('div.rooms-emoji', {}, '➕'),
         el('h2', {}, 'Create a room'),
-        el('p.muted', {}, 'You become the host. Pick a mode and invite up to 8 players.'),
+        el('p.muted', {}, 'You become the host. Pick any game and format, and invite up to 8 players.'),
         nameField,
         el('button.btn.btn--primary.btn--block.mt-4', {
           onclick: () => {
@@ -69,14 +79,15 @@ export function renderRoomsEntry({ main }) {
     ]),
 
     el('div.card.card--pad.mt-6', {}, [
-      el('div.eyebrow', {}, 'Game modes'),
-      el('div.mode-list.mt-4', {}, MODE_LIST.map((m) => el('div.mode-row', {}, [
-        el('div.mode-emoji', {}, m.emoji),
+      el('div.eyebrow', {}, 'Match formats'),
+      el('div.mode-list.mt-4', {}, Object.values(FORMATS).map((f) => el('div.mode-row', {}, [
+        el('div.mode-emoji', {}, f.emoji),
         el('div', {}, [
-          el('div.row.center.gap-2', {}, [el('b', {}, m.name), el('span.badge', {}, m.tagline)]),
-          el('p.muted', { style: { fontSize: 'var(--fs-sm)', marginTop: '2px' } }, m.blurb),
+          el('div.row.center.gap-2', {}, [el('b', {}, f.name), el('span.badge', {}, f.sync)]),
+          el('p.muted', { style: { fontSize: 'var(--fs-sm)', marginTop: '2px' } }, f.desc),
         ]),
       ]))),
+      el('p.muted.mt-4', { style: { fontSize: 'var(--fs-sm)' } }, 'The host picks any game and a compatible format in the lobby.'),
     ]),
   ]));
 
@@ -141,17 +152,32 @@ export function renderRoom({ main, params }) {
   function renderLobby(state) {
     playBuilt = false;
     const me = state.players[room.me];
-    const mode = MODES[state.mode];
+    const meta = GAME_META[state.game];
+    const mode = matchDescriptor(state.game, state.format);
     const activePlayers = Object.values(state.players).filter((p) => p.status !== 'left');
 
-    const modeCards = MODE_LIST.map((m) => el('button', {
-      class: 'mode-pick' + (state.mode === m.id ? ' active' : ''),
+    // Game picker — every MP-capable game.
+    const gameCards = mpGames().map((m) => el('button', {
+      class: 'game-pick' + (state.game === m.id ? ' active' : ''),
       disabled: !isHost,
-      onclick: () => { A.click(); room.setMode(m.id); },
+      onclick: () => { A.click(); room.setGame(m.id); },
     }, [
-      el('div.mode-emoji', {}, m.emoji),
-      el('div', {}, [el('b', {}, m.name), el('div.muted', { style: { fontSize: 'var(--fs-xs)' } }, m.tagline)]),
+      el('div.game-pick-emoji', { style: { background: m.soft } }, m.emoji),
+      el('div.game-pick-name', {}, m.short),
     ]));
+
+    // Format picker — the formats the chosen game supports.
+    const formatCards = meta.mp.formats.map((fid) => {
+      const f = FORMATS[fid];
+      return el('button', {
+        class: 'mode-pick' + (state.format === fid ? ' active' : ''),
+        disabled: !isHost || meta.mp.formats.length < 2,
+        onclick: () => { A.click(); room.setFormat(fid); },
+      }, [
+        el('div.mode-emoji', {}, f.emoji),
+        el('div', {}, [el('b', {}, f.name), el('div.muted', { style: { fontSize: 'var(--fs-xs)' } }, f.sync)]),
+      ]);
+    });
 
     const playerRows = activePlayers
       .sort((a, b) => a.order - b.order)
@@ -172,10 +198,12 @@ export function renderRoom({ main, params }) {
       roomHeader(state),
       el('div.lobby-grid', {}, [
         el('div.card.card--pad', {}, [
-          el('div.eyebrow', {}, 'Mode'),
-          el('div.mode-picks.mt-4', {}, modeCards),
-          el('p.muted.mt-4', { style: { fontSize: 'var(--fs-sm)' } }, mode.blurb),
-          isHost ? hostConfig(state, mode) : null,
+          el('div.eyebrow', {}, 'Game'),
+          el('div.game-picks.mt-4', {}, gameCards),
+          el('div.eyebrow.mt-6', {}, 'Format'),
+          el('div.mode-picks.mt-4', {}, formatCards),
+          el('p.muted.mt-4', { style: { fontSize: 'var(--fs-sm)' } }, FORMATS[state.format].desc),
+          isHost ? hostConfig(state) : null,
         ]),
         el('div.card.card--pad', {}, [
           el('div.row.between.center', {}, [
@@ -197,10 +225,11 @@ export function renderRoom({ main, params }) {
     ]));
   }
 
-  function hostConfig(state, mode) {
+  function hostConfig(state) {
+    const showTimer = state.game === 'aim' && state.format === 'race';
     return el('div.host-config.mt-6', {}, [
       el('div.divider'),
-      mode.id === 'sprint' ? sliderRow('Round timer', state.config.turnTimer || 30, 15, 60, 5, 's', (v) => room.setConfig({ turnTimer: v })) : null,
+      showTimer ? sliderRow('Round timer', state.config.turnTimer || 30, 15, 60, 5, 's', (v) => room.setConfig({ turnTimer: v })) : null,
       sliderRow('Max players', state.config.capacity || 8, 2, 8, 1, '', (v) => room.setConfig({ capacity: v })),
     ]);
   }
@@ -287,14 +316,15 @@ export function renderRoom({ main, params }) {
 
   /* ---------- live leaderboard ---------- */
   function buildLeaderboard(state) {
+    const d = matchDescriptor(state.game, state.format);
     return el('div.lb', {}, [
-      el('div.lb-title', {}, [MODES[state.mode].emoji + ' ' + MODES[state.mode].name, state.round > 1 ? el('span.badge', {}, 'Round ' + state.round) : null]),
+      el('div.lb-title', {}, [d.emoji + ' ' + d.gameName, state.round > 1 ? el('span.badge', {}, 'Round ' + state.round) : null]),
       el('div.lb-list', {}, leaderboardRows(state)),
     ]);
   }
 
   function leaderboardRows(state) {
-    const mode = MODES[state.mode];
+    const mode = matchDescriptor(state.game, state.format);
     const players = Object.values(state.players).filter((p) => p.status !== 'left');
     const val = (p) => mode.rankBy === 'metric' ? (p.result ? p.result.metric : null) : (p[mode.rankBy] ?? 0);
     players.sort((a, b) => {
@@ -325,11 +355,19 @@ export function renderRoom({ main, params }) {
     return (p.score || 0).toLocaleString();
   }
 
+  function fullResultText(mode, p) {
+    if (p.status === 'eliminated' && !p.result) return 'Eliminated';
+    if (mode.rankBy === 'metric') return p.result ? (p.result.detail?.disqualified ? 'False start' : Math.round(p.result.metric) + ' ' + mode.unit) : '—';
+    if (mode.rankBy === 'level') return 'Level ' + (p.level || (p.result ? p.result.metric : 0));
+    return (p.score || (p.result ? p.result.score : 0)).toLocaleString() + ' ' + mode.unit;
+  }
+
   function updateLeaderboard(state) {
     const list = host.querySelector('.lb-list');
     if (list) mount(list, ...leaderboardRows(state));
     const title = host.querySelector('.lb-title');
-    if (title) mount(title, MODES[state.mode].emoji + ' ' + MODES[state.mode].name, state.round > 1 ? el('span.badge', {}, 'Round ' + state.round) : null);
+    const d = matchDescriptor(state.game, state.format);
+    if (title) mount(title, d.emoji + ' ' + d.gameName, state.round > 1 ? el('span.badge', {}, 'Round ' + state.round) : null);
 
     // Rank-change audio cue for me
     const mine = Object.values(state.players).filter((p) => p.status !== 'left');
@@ -348,7 +386,7 @@ export function renderRoom({ main, params }) {
   function renderGameOver(state) {
     playBuilt = false;
     gameCtl && gameCtl.destroy(); gameCtl = null;
-    const mode = MODES[state.mode];
+    const mode = matchDescriptor(state.game, state.format);
     const ordered = state.ranking.map((id) => state.players[id]).filter(Boolean);
     const winner = state.players[state.winnerId];
     const iWon = state.winnerId === room.me;
@@ -358,7 +396,7 @@ export function renderRoom({ main, params }) {
       el('div.podium-medal', {}, ['🥇', '🥈', '🥉'][i]),
       el('div.lb-av', { style: { background: colorFor(p.id), width: '46px', height: '46px' } }, initials(p.name)),
       el('div.podium-name', {}, p.name + (p.id === room.me ? ' (you)' : '')),
-      el('div.muted', { style: { fontSize: 'var(--fs-sm)' } }, resultText(mode, p)),
+      el('div.muted', { style: { fontSize: 'var(--fs-sm)' } }, fullResultText(mode, p)),
     ]));
 
     mount(host, el('div.room-lobby', {}, [
@@ -370,7 +408,7 @@ export function renderRoom({ main, params }) {
           el('div.lb-rank', {}, ordinal(i + 4)),
           el('div.lb-av', { style: { background: colorFor(p.id) } }, initials(p.name)),
           el('div.lb-main', {}, el('div.lb-name', {}, p.name + (p.id === room.me ? ' (you)' : ''))),
-          el('div.lb-score', {}, resultText(mode, p)),
+          el('div.lb-score', {}, fullResultText(mode, p)),
         ]))) : null,
         el('div.results-actions', {}, [
           el('button.btn.btn--ghost', { onclick: () => { cleanup(); navigate('/rooms'); } }, 'Leave room'),
@@ -380,13 +418,6 @@ export function renderRoom({ main, params }) {
         ]),
       ])),
     ]));
-  }
-
-  function resultText(mode, p) {
-    if (p.status === 'eliminated' && !p.result) return 'Eliminated';
-    if (mode.rankBy === 'metric') return p.result ? (p.result.detail?.disqualified ? 'False start' : Math.round(p.result.metric) + ' ms') : '—';
-    if (mode.rankBy === 'level') return 'Level ' + (p.level || (p.result ? p.result.metric : 0));
-    return (p.score || (p.result ? p.result.score : 0)).toLocaleString() + ' pts';
   }
 
   function cleanup() {

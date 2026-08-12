@@ -135,6 +135,17 @@ body.muted .icon-btn .sound-off { display: inline; }
 .hidden { display: none !important; }
 .text-c { text-align: center; }
 
+/* ---------- Footer ---------- */
+.app-footer {
+  border-top: 1px solid var(--border);
+  padding: var(--s6) var(--s4);
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  background: var(--surface);
+}
+.app-footer strong { color: var(--text-2); font-weight: 700; }
+
 @media (max-width: 640px) {
   .app-nav { margin-left: 0; }
   .brand-text { display: none; }

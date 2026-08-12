@@ -15,7 +15,8 @@
 
 import { Emitter } from '../util/emitter.js';
 import { PeerSession } from './peer.js';
-import { MODES } from './modes.js';
+import { matchDescriptor, roundConfig, knockoutTarget } from './modes.js';
+import { GAME_META } from '../state/stats.js';
 import { randomSeed } from '../util/rng.js';
 import { getName } from '../state/persistence.js';
 
@@ -40,8 +41,9 @@ export class Room extends Emitter {
     this.state = {
       code: this.code,
       hostId: null,
-      mode: 'sprint',
-      config: { targetScore: 0, turnTimer: 30, capacity: 8 },
+      game: 'aim',
+      format: 'race',
+      config: { turnTimer: 30, capacity: 8 },
       phase: 'lobby', // lobby | countdown | playing | gameover
       round: 0,
       seed: null,
@@ -50,6 +52,9 @@ export class Room extends Emitter {
       winnerId: null,
     };
   }
+
+  /** Resolve the current (game, format) into a descriptor. */
+  get desc() { return matchDescriptor(this.state.game, this.state.format); }
 
   /* -------------------- lifecycle -------------------- */
 
@@ -91,7 +96,16 @@ export class Room extends Emitter {
 
   /* -------------------- host: room controls -------------------- */
 
-  setMode(mode) { if (!this.isHost) return; this.state.mode = mode; this._resetReady(); this._pushState(); }
+  setGame(game) {
+    if (!this.isHost) return;
+    const meta = GAME_META[game];
+    if (!meta) return;
+    this.state.game = game;
+    // Snap the format to one the new game supports.
+    if (!meta.mp.formats.includes(this.state.format)) this.state.format = meta.mp.formats[0];
+    this._resetReady(); this._pushState();
+  }
+  setFormat(format) { if (!this.isHost) return; this.state.format = format; this._resetReady(); this._pushState(); }
   setConfig(patch) { if (!this.isHost) return; Object.assign(this.state.config, patch); this._pushState(); }
 
   toggleReady() {
@@ -115,19 +129,16 @@ export class Room extends Emitter {
   }
 
   _startRound() {
-    const mode = MODES[this.state.mode];
+    const { game, format } = this.state;
     this.state.round += 1;
     this.state.seed = randomSeed();
     this.state.phase = 'playing';
-    // Per-round config (knockout grows the grid each round)
-    const config = { ...mode.config };
-    if (mode.id === 'knockout') config.startLevel = mode.config.startLevel + (this.state.round - 1);
-    if (mode.id === 'sprint' && this.state.config.turnTimer) config.duration = this.state.config.turnTimer * 1000;
+    const config = roundConfig(game, format, this.state.round, this.state.config);
     this.state._roundConfig = config;
 
     this.players.forEach((p) => { if (p.status === 'active') { p.done = false; p.result = null; p.progress = null; } });
 
-    const payload = { mode: mode.id, game: mode.game, config, seed: this.state.seed, round: this.state.round };
+    const payload = { game, format, config, seed: this.state.seed, round: this.state.round };
     this.session.broadcast({ t: 'start', payload });
     this._pushState();
     // Host plays too
@@ -206,7 +217,7 @@ export class Room extends Emitter {
     const p = this.state.players[peerId];
     if (!p || p.status !== 'active') return;
     p.progress = data;
-    const mode = MODES[this.state.mode];
+    const mode = this.desc;
     if (data && data[mode.liveKey] != null) p[mode.rankBy] = data[mode.liveKey];
     if (data && data.score != null) p.score = data.score;
     if (data && data.level != null) p.level = data.level;
@@ -226,7 +237,7 @@ export class Room extends Emitter {
   }
 
   _recomputeLiveRanks() {
-    const mode = MODES[this.state.mode];
+    const mode = this.desc;
     const active = this.players.filter((p) => p.status === 'active');
     active.sort((a, b) => mode.better === 'lower'
       ? (a[mode.rankBy] ?? 1e9) - (b[mode.rankBy] ?? 1e9)
@@ -242,11 +253,11 @@ export class Room extends Emitter {
   }
 
   _resolveRound() {
-    const mode = MODES[this.state.mode];
+    const mode = this.desc;
 
     if (mode.id === 'knockout') {
       // Survivors are those who cleared this round's grid (metric >= level target).
-      const targetLevel = mode.config.startLevel + (this.state.round - 1);
+      const targetLevel = knockoutTarget(this.state.game, this.state.round);
       const survivors = [];
       this.players.forEach((p) => {
         if (p.status !== 'active') return;
@@ -275,7 +286,7 @@ export class Room extends Emitter {
   }
 
   _gameOver() {
-    const mode = MODES[this.state.mode];
+    const mode = this.desc;
     const ranked = this.players
       .filter((p) => p.result || p.status === 'eliminated')
       .map((p) => ({ p, metric: p.result ? p.result.metric : (mode.better === 'lower' ? 1e9 : -1) }));
