@@ -1,9 +1,11 @@
 name: Deploy FocusBench to GitHub Pages
 
 # The site is 100% static (no build step) — the whole repo root is published as-is.
+# Runs on the repository's default branch (the GitHub Pages environment only
+# permits deployments from the default branch) and on `main`.
 on:
   push:
-    branches: [main]
+    branches: [main, claude/psychological-games-ux-u3x3jy]
   workflow_dispatch:
 
 permissions:
